@@ -33,45 +33,42 @@ npm run chain
 
 # Terminal 2. Activate .venv in this terminal too.
 python -m proofbounty.deploy
+python -m proofbounty.accounts demo
 python -m proofbounty
 ```
 
-Open [ProofBounty locally](http://127.0.0.1:5173). The board, activity, and file verification work without a wallet. For transactions and evidence access, import Hardhat's printed **test account** keys into MetaMask. Use these publicly known keys only with test ETH on the lab chain. [Hardhat Network overview](https://v2.hardhat.org/hardhat-network/docs/overview)
+Open [ProofBounty locally](http://127.0.0.1:5173). Copy the three generated usernames and passwords when the account command displays them. A repeat run reports existing accounts without replacing their passwords. Import Hardhat test accounts **#0**, **#1**, and **#2** into MetaMask using the local node's printed test keys. The app receives the username, password, and a wallet signature. Wallet keys are entered only in MetaMask. [Hardhat Network overview](https://v2.hardhat.org/hardhat-network/docs/overview), [MetaMask account import](https://support.metamask.com/start/how-to-import-an-account)
 
-| Hardhat account | Use during the lab |
+Use **ProofBounty Local**, RPC **http://127.0.0.1:8545**, chain ID **31337**, and currency **ETH** for manual MetaMask setup.
+
+| Account | Permissions |
 | --- | --- |
-| #0 | Sponsor who creates bounties and can refund unspent funds |
-| #1 | Researcher who registers commitments and shares evidence |
-| #2 | Reviewer who reads the evidence and accepts or rejects reports |
-| #3 | Unassigned wallet for permission checks |
+| #0 Sponsor | Fund bounties, see submission metadata and logs on their bounties, validate transaction receipts, and refund unused escrow after the review deadline |
+| #1 Researcher | View bounties, submit reports to validated bounties, manage their own evidence, and see their own results and related activity |
+| #2 Reviewer | Validate assigned bounties, read assigned private reports, accept or reject those reports, and validate related transaction receipts |
 
-Choose **Connect MetaMask** in the app. For manual setup, use network name **ProofBounty Local**, RPC URL **http://127.0.0.1:8545**, chain ID **31337**, and currency symbol **ETH**. Approve the network switch, then select the correct test account in the extension. [MetaMask custom network setup](https://support.metamask.com/configure/networks/how-to-add-a-custom-network-rpc/)
+To register a different test wallet, run `python -m proofbounty.accounts add USERNAME ROLE WALLET_ADDRESS`. It prompts for a password and registers the role using Hardhat account #4, the local deployer. Keep this admin account separate from the three presentation roles. Choose `sponsor`, `researcher`, or `reviewer` for ROLE. Each wallet is assigned one role per deployment.
 
-To add fictional bounties for the presentation, activate the environment in a third terminal and run this command while the app and chain are running.
-
-```sh
-python -m proofbounty.demo
-```
-
-Each demo run adds a paid bounty, a bounty with a pending report, and an open bounty. It submits real transactions on the local chain and shares evidence through the same signed API used by the browser.
-
-Hardhat starts a fresh chain after a restart. Deploy again and restart Flask. Clear the lab network's MetaMask activity if stale nonces prevent new transactions. Each deployment has its own evidence folder. Prior deployments' files stay on disk until removed.
+The login database stores password hashes in `.private/accounts.sqlite3`. Deploying a fresh contract reapplies those wallet roles. Old bounties and submissions belong to their original contract, and deployment-specific evidence stays in its original local directory. After a server restart, log in again. This is a one-machine Hardhat lab using publicly known test accounts and a local administrator. On-chain metadata remains readable through the blockchain even when application pages are role-filtered.
 
 ## Lab walkthrough
 
-1. **Fund a bounty.** As account #0, choose **Create bounty**. Enter a title, scope, eligibility rules, account #2's address, a test ETH reward, and the two deadlines. Confirm in MetaMask. The funded amount appears in the board's escrow total.
-2. **Register a report.** Switch to account #1. Open the bounty and choose **Prepare commitment**. Enter a fictional report and optionally attach files. Generate the commitment, download the evidence JSON and choose **Register on-chain**. Confirm in MetaMask and note the submission ID.
-3. **Share evidence.** Choose **Share private evidence** and sign the wallet message. It is an off-chain signature with no gas fee. If you leave the page after registering, open **My submissions**, expand **Share a saved evidence package**, and upload your backup for that submission.
-4. **Verify a proof.** Open **Verify proof**, enter the submission ID, and choose the downloaded JSON. The screen shows the digest and both commitments. Save a copy with a change inside the `report` string or an attachment and verify it again. The changed data fails the check. Changing whitespace around the JSON fields preserves the same report data.
-5. **Review and settle.** Switch to account #2 and open **Review queue**. Sign to open the private evidence, check the proof, and read the terms. **Accept and pay** transfers the full reward in the same transaction. **Reject report** keeps the reward in escrow. To show both decisions on one bounty, reject one report before accepting another.
-6. **Inspect the chain record.** In **Activity**, expand events to see transaction hashes and commitments. Use **Refresh** after transactions made in another tab.
-7. **Refund unspent escrow.** After the review deadline, account #0 can open the unpaid bounty and choose **Refund escrow**. The tests advance the chain clock to show the exact deadline checks.
+1. Select MetaMask account #0 and log in as **sponsor**. Create a bounty, fund it with test ETH, and paste account #2's public address as the reviewer.
+2. Log out, switch to MetaMask account #2, and log in as **reviewer**. Open that bounty and choose **Validate bounty**. This on-chain action opens submissions.
+3. Log out, switch to account #1, and log in as **researcher**. Open the bounty, prepare a report, download the evidence JSON, and choose **Register on-chain**. Confirm the transaction and then choose **Share private evidence**, or upload your backup later from **My submissions**.
+4. Verify the package in **Verify proof** as the researcher. Change the report text or an attachment in a copy of the package to demonstrate a commitment mismatch.
+5. Log back in as reviewer #2. In **Review queue**, open private evidence with a signature, then accept and pay or reject the report. Log back in as the researcher to see the result.
+6. Open **Activity** as the sponsor or reviewer. Expand a transaction and choose **Validate transaction receipt** to check its mined status and confirm the contract emitted the recorded event. This is a read-only check.
+7. After the review deadline on an unpaid bounty, the sponsor can reclaim escrow.
+
+With the chain and Flask running, `python -m proofbounty.demo` optionally creates three fictional bounties. It asks for the demo researcher's password and exercises the signed evidence API.
 
 ## Where to read the implementation
 
 | File | What to present |
 | --- | --- |
 | [contracts/ProofBounty.sol](contracts/ProofBounty.sol) | `createBounty`, `submitReport`, `acceptReport`, `rejectReport`, `refundBounty`, and contract events |
+| [proofbounty/accounts.py](proofbounty/accounts.py) and [proofbounty/auth.py](proofbounty/auth.py) | Account provisioning, password hashes, wallet login challenge, and signed session |
 | [proofbounty/app.py](proofbounty/app.py) | Flask routes that load the board, show submissions by wallet, render activity, and expose public proof data |
 | [proofbounty/chain.py](proofbounty/chain.py) | Web3.py provider, named bounty and submission records, reads at a single block, and event ordering |
 | [proofbounty/evidence.py](proofbounty/evidence.py) | Issue a challenge, recover the signer, check the on-chain role, and save or retrieve private evidence |
@@ -81,11 +78,11 @@ Hardhat starts a fresh chain after a restart. Deploy again and restart Flask. Cl
 | [proofbounty/compile.py](proofbounty/compile.py), [proofbounty/deploy.py](proofbounty/deploy.py), and [proofbounty/demo.py](proofbounty/demo.py) | Compile with pinned Solidity, deploy using Web3.py, and generate fictional lab examples |
 | [tests/test_contract.py](tests/test_contract.py) and [tests/test_evidence.py](tests/test_evidence.py) | Python tests for Solidity rules, balances, event order, evidence access, HTML rendering, and hash compatibility |
 
-### 1. Funding and public views
+### 1. Login, funding, and bounty validation
 
-Flask reads contract state and renders pages with Jinja. The browser remembers the wallet's public address in a cookie so Flask can show that wallet's submissions or review queue. The cookie is a display preference. The evidence API and the contract authorize actions independently.
+Flask checks the password hash, then verifies a single-use wallet signature before issuing a signed session for the registered account. Flask scopes routes and records by that session. Solidity independently checks the wallet role and bounty assignment for every transaction.
 
-On the funding form, the browser converts the ETH amount to wei and asks MetaMask to call `createBounty` with that amount as `msg.value`. Solidity holds the funds, records the caller as sponsor, stores the assigned reviewer and posted terms, and emits `BountyCreated`. The Python board reads records at the same block so its counts and rows agree.
+On the funding form, the browser converts the ETH amount to wei and asks MetaMask to call `createBounty` with that amount as `msg.value`. Solidity holds the funds, records the caller as sponsor, stores the assigned reviewer and posted terms, and emits `BountyCreated`. The assigned reviewer calls `validateBounty` before research submissions open. The Python board reads records at the same block so its counts and rows agree.
 
 ### 2. Commitment and local verification
 
@@ -118,6 +115,8 @@ sequenceDiagram
     Flask->>Chain: Recheck the recovered wallet and commitment
     Flask->>Disk: Read matching evidence or verify and save it
     Flask-->>Browser: Return private evidence or acknowledge the upload
+
+
 ```
 
 | Endpoint | Behavior |

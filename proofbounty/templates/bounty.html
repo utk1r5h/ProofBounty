@@ -2,6 +2,8 @@
 {% from "components.html" import activity_notice, badge, time_label, wallet_hint %}
 {% block content %}
 {% set status = bounty.label(now) %}
+{% set is_sponsor = wallet and wallet == bounty.sponsor %}
+{% set is_reviewer = wallet and wallet == bounty.reviewer %}
 <a class="text-button back" href="{{ url_for('bounties') }}">Back to bounties</a>
 <section class="panel detail" data-panel>
   <div class="heading-line">
@@ -12,47 +14,65 @@
     <div><dt>Reward</dt><dd>{{ bounty.reward | amount }}</dd></div>
     <div><dt>Submission deadline</dt><dd>{{ time_label(bounty.submission_deadline) }}</dd></div>
     <div><dt>Review deadline</dt><dd>{{ time_label(bounty.review_deadline) }}</dd></div>
-    <div><dt>Sponsor</dt><dd><code title="{{ bounty.sponsor }}">{{ bounty.sponsor | address }}</code></dd></div>
-    <div><dt>Reviewer</dt><dd><code title="{{ bounty.reviewer }}">{{ bounty.reviewer | address }}</code></dd></div>
+    <div><dt>Sponsor</dt><dd><code>{{ bounty.sponsor }}</code></dd></div>
+    <div><dt>Reviewer</dt><dd><code>{{ bounty.reviewer }}</code></dd></div>
   </dl>
+  {% if wallet %}
+    <p class="role-line"><strong>Your role for this bounty</strong>
+      {% if is_sponsor and is_reviewer %}Sponsor and assigned reviewer
+      {% elif is_sponsor %}Sponsor
+      {% elif is_reviewer %}Assigned reviewer
+      {% else %}{{ role | capitalize }}
+      {% endif %}
+    </p>
+  {% endif %}
   <h2>Scope</h2><p class="preserve-lines">{{ bounty.scope }}</p>
   <h2>Eligibility rules</h2><p class="preserve-lines">{{ bounty.rules }}</p>
   {{ activity_notice() }}
-  {% if wallet == bounty.sponsor and status == "Refund available" %}
+  {% if is_reviewer and status == "Awaiting validation" %}
+    <button class="button primary" type="button" id="validate-bounty" data-bounty="{{ bounty.id }}">Validate bounty</button>
+  {% endif %}
+  {% if is_sponsor and status == "Refund available" %}
     <button class="button primary" type="button" id="refund-bounty" data-bounty="{{ bounty.id }}">Refund escrow</button>
   {% endif %}
 </section>
 
-{% if status == "Open" and wallet not in (bounty.sponsor, bounty.reviewer) %}
-  <section class="panel form-panel" data-panel>
-    <h2>Submit a report</h2>
-    {{ activity_notice() }}
-    {% if wallet %}
-      <details class="report-draft">
-        <summary class="button primary">Prepare commitment</summary>
-        <form id="prepare-report" data-bounty="{{ bounty.id }}">
-          <fieldset disabled>
-            <label>Private report<textarea name="report" maxlength="100000" rows="7" required placeholder="Describe the finding, its impact, and supporting context."></textarea></label>
-            <label>Attachments <span class="optional">Optional</span><input type="file" name="attachments" multiple>
-              <small>Up to five files, 3 MiB total.</small>
-            </label>
-            <button class="button primary">Generate commitment</button>
-          </fieldset>
-        </form>
-        <div id="prepared-report" hidden>
-          <p id="report-instructions">Back up the evidence package before registering. It contains the report, attachments, and salt.</p>
-          <div class="hash-block"><span>Commitment</span><code id="prepared-commitment"></code></div>
-          <div class="actions">
-            <button class="button secondary" type="button" id="download-prepared">Download evidence</button>
-            <button class="button primary" type="button" id="register-report">Register on-chain</button>
-            <button class="text-button" type="button" id="discard-prepared">Start over</button>
-            <button class="button primary" type="button" id="share-prepared" hidden>Share private evidence</button>
-          </div>
+{% if role == "researcher" %}
+<section class="panel form-panel" data-panel>
+  <h2>Submit a report</h2>
+  {{ activity_notice() }}
+  {% if status == "Awaiting validation" %}
+    <p class="hint">The assigned reviewer must validate this bounty before research submissions open.</p>
+  {% elif status != "Open" %}
+    <p class="hint">This bounty is closed to new submissions.</p>
+  {% else %}
+    <details class="report-draft">
+      <summary class="button primary">Prepare commitment</summary>
+      <form id="prepare-report" data-bounty="{{ bounty.id }}">
+        <fieldset disabled>
+          <label>Private report<textarea name="report" maxlength="100000" rows="7" required placeholder="Describe the finding, its impact, and supporting context."></textarea></label>
+          <label>Attachments <span class="optional">Optional</span><input type="file" name="attachments" multiple>
+            <small>Up to five files, 3 MiB total.</small>
+          </label>
+          <button class="button primary">Generate commitment</button>
+        </fieldset>
+      </form>
+      <div id="prepared-report" hidden>
+        <p id="report-instructions">Back up the evidence package before registering. It contains the report, attachments, and salt.</p>
+        <div class="hash-block"><span>Commitment</span><code id="prepared-commitment"></code></div>
+        <div class="actions">
+          <button class="button secondary" type="button" id="download-prepared">Download evidence</button>
+          <button class="button primary" type="button" id="register-report">Register on-chain</button>
+          <button class="text-button" type="button" id="discard-prepared">Start over</button>
+          <button class="button primary" type="button" id="share-prepared" hidden>Share private evidence</button>
+          <a id="view-submission" href="/submissions" hidden>View in My submissions</a>
         </div>
-      </details>
-    {% else %}
-      {{ wallet_hint() }}
-    {% endif %}
-  </section>
+      </div>
+    </details>
+  {% endif %}
+</section>
+{% endif %}
+{% if is_reviewer %}
+  <p><a href="/reviews">Open the review queue</a> to see reports assigned to your wallet.</p>
 {% endif %}
 {% endblock %}

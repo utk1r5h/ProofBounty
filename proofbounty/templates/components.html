@@ -1,12 +1,11 @@
 {% macro badge(label) %}
-  <span class="badge" data-status="{{ label }}"><i aria-hidden="true"></i>{{ label }}</span>
+  <span class="badge" data-status="{{ label }}">{{ label }}</span>
 {% endmacro %}
 {% macro time_label(value) %}
   <time data-timestamp="{{ value }}">{{ value | timestamp }}</time>
 {% endmacro %}
 {% macro empty(title, text) %}
   <div class="empty">
-    <div class="empty-mark" aria-hidden="true">◇</div>
     <h3>{{ title }}</h3><p>{{ text }}</p>
   </div>
 {% endmacro %}

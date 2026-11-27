@@ -13,7 +13,7 @@ from eth_account import Account
 from eth_account.messages import encode_defunct
 from eth_keys.exceptions import BadSignature
 from eth_utils.exceptions import ValidationError
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, g, jsonify, request
 from web3 import Web3
 
 from .chain import count, get_bounty, get_submission
@@ -40,6 +40,9 @@ def evidence_routes(contract, deployment, evidence_directory):
     def authorize(wallet, submission_id, operation):
         if not isinstance(wallet, str) or not Web3.is_address(wallet):
             return None, ("Enter a valid wallet address.", 400)
+        if wallet != g.wallet or g.role not in ("researcher", "reviewer") or (
+                operation == "save" and g.role != "researcher"):
+            return None, ("This wallet does not have evidence access.", 403)
         if not 0 < submission_id <= count(contract, "submission"):
             return None, ("Submission not found.", 404)
 

@@ -1,5 +1,5 @@
 import { getAddress, parseEther, ZeroAddress } from "/vendor/ethers.js";
-import { connectWallet, sendTransaction, watchWallet } from "./wallet.js";
+import { connectWallet, sendTransaction } from "./wallet.js";
 import {
   checkProof, download, downloadEvidence, evidenceAttachment, jsonRequest,
   prepareEvidence, readPackage, requestEvidence
@@ -48,8 +48,28 @@ if (previousNotice) {
   sessionStorage.removeItem("proofbounty-notice");
   show(notice, previousNotice);
 }
-watchWallet(error => show(notice, errorMessage(error), true));
-byId("connect-wallet").onclick = event => run(event.currentTarget, "Connecting wallet", connectWallet);
+const login = byId("login");
+if (login) {
+  login.onsubmit = event => {
+    event.preventDefault();
+    run(login, "Signing in", async () => {
+      const fields = login.elements;
+      const signer = await connectWallet();
+      const challenge = await jsonRequest("/api/login/challenge", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: fields.username.value, password: fields.password.value })
+      });
+      if (await signer.getAddress() !== challenge.wallet) throw new Error("Select the wallet assigned to this username in MetaMask.");
+      const signature = await signer.signMessage(challenge.message);
+      const result = await jsonRequest("/api/login/verify", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ signature })
+      });
+      location.assign(result.url);
+    });
+  };
+  login.querySelector("fieldset").disabled = false;
+}
 
 const formatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 for (const date of document.querySelectorAll("time[data-timestamp]")) {
@@ -88,6 +108,14 @@ if (create) {
       go(`/bounties/${result.bountyId}`, `Bounty #${result.bountyId} is funded.`);
     });
   };
+}
+
+const validateBounty = byId("validate-bounty");
+if (validateBounty) {
+  validateBounty.onclick = () => run(validateBounty, "Waiting for validation", async () => {
+    await sendTransaction("validateBounty", [validateBounty.dataset.bounty], "BountyValidated");
+    go(location.pathname, "Bounty validated. Researchers can now submit.");
+  });
 }
 
 const refund = byId("refund-bounty");
@@ -135,6 +163,11 @@ if (prepare) {
     register.hidden = true;
     discard.hidden = true;
     share.hidden = false;
+    const viewSubmission = byId("view-submission");
+    if (viewSubmission) {
+      viewSubmission.hash = "submission-" + submissionId;
+      viewSubmission.hidden = false;
+    }
     return `Commitment registered as submission #${submissionId}.`;
   });
   share.onclick = () => run(share, "Waiting for the evidence signature", async () => {
@@ -178,6 +211,7 @@ for (const panel of document.querySelectorAll("[data-submission]")) {
   const id = panel.dataset.submission;
   const submission = { bountyId: panel.dataset.bounty, researcher: panel.dataset.researcher, commitment: panel.dataset.commitment };
   const open = panel.querySelector("[data-open-evidence]");
+  if (!open) continue;
   const accept = panel.querySelector("[data-accept]");
   const reject = panel.querySelector("[data-reject]");
   const recovery = panel.querySelector("[data-recover]");

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "components.html" import empty %}
 {% block content %}
-{{ empty("Page not found", "Return to the bounty board and choose an existing bounty.") }}
+{{ empty(title, message | default("Return to the bounty board and choose an existing bounty.")) }}
 <a class="text-button back" href="{{ url_for('bounties') }}">Back to bounties</a>
 {% endblock %}

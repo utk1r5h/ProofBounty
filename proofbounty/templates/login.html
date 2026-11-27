@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel form-panel" data-panel>
+  <h1>Log in</h1>
+  <p>Enter your account credentials, then sign the login message with your assigned wallet in MetaMask.</p>
+  <div class="notice inline-notice" data-status-message role="status" hidden></div>
+  <form id="login" method="post">
+    <fieldset disabled>
+      <label>Username<input name="username" required autocomplete="username"></label>
+      <label>Password<input name="password" type="password" required autocomplete="current-password"></label>
+      <button class="button primary">Log in with MetaMask</button>
+    </fieldset>
+  </form>
+</section>
+{% endblock %}

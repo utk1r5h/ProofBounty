@@ -7,7 +7,7 @@ from web3 import Web3
 
 from .settings import DEPLOYMENT, RPC_URL, ROOT
 
-EVENT_NAMES = ("BountyCreated", "ReportSubmitted", "ReportReviewed", "RewardPaid", "EscrowRefunded")
+EVENT_NAMES = ("BountyCreated", "BountyValidated", "ReportSubmitted", "ReportReviewed", "RewardPaid", "EscrowRefunded")
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,7 @@ class Bounty:
     submission_deadline: int
     review_deadline: int
     status: int
+    validated: bool
 
     def label(self, now):
         if self.status == 1:
@@ -32,7 +33,7 @@ class Bounty:
             return "Refund available"
         if now >= self.submission_deadline:
             return "In review"
-        return "Open"
+        return "Open" if self.validated else "Awaiting validation"
 
 
 @dataclass(frozen=True)

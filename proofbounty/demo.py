@@ -1,31 +1,47 @@
 """Populate the local app with fictional reports and real test transactions."""
-import json
+import getpass
 import os
-from urllib.request import Request, urlopen
+from contextlib import closing
 
+import requests
 from web3 import Web3
 
+from .accounts import ACCOUNTS, database
 from .chain import block_time, load_deployment
 from .proof import commit_report, create_evidence, report_digest
 from .settings import DEFAULT_PORT
-
-
-def request_json(base, path, method="GET", body=None, headers=None):
-    payload = None if body is None else json.dumps(body).encode()
-    request = Request(base + path, data=payload, method=method, headers={
-        "Content-Type": "application/json", **(headers or {}),
-    })
-    with urlopen(request, timeout=10) as response:
-        return None if response.status == 204 else json.load(response)
 
 
 def main():
     contract, deployment = load_deployment()
     w3 = contract.w3
     base = f"http://127.0.0.1:{os.environ.get('PORT', DEFAULT_PORT)}"
-    if request_json(base, "/api/deployment")["address"] != deployment["address"]:
+    http = requests.Session()
+
+    def request_json(path, method="GET", body=None, headers=None):
+        result = http.request(method, base + path, json=body, headers=headers, timeout=10)
+        if not result.ok:
+            raise SystemExit(result.json().get("error", "The demo request failed."))
+        return None if result.status_code == 204 else result.json()
+
+    if request_json("/api/deployment")["address"] != deployment["address"]:
         raise SystemExit("Start the application against this deployment before running the demo.")
     sponsor, researcher, reviewer = w3.eth.accounts[:3]
+    with closing(database(ACCOUNTS)) as conn:
+        account = conn.execute("SELECT username FROM accounts WHERE wallet = ? AND role = 'researcher'", (researcher,)).fetchone()
+    if not account:
+        raise SystemExit("Run python -m proofbounty.accounts demo first.")
+
+    def sign(message):
+        result = w3.provider.make_request("personal_sign", [Web3.to_hex(text=message), researcher])
+        if "result" not in result:
+            raise RuntimeError("The local researcher could not sign the message.")
+        return result["result"]
+
+    login = request_json("/api/login/challenge", "POST", {
+        "username": account["username"], "password": getpass.getpass("Demo researcher password: "),
+    })
+    request_json("/api/login/verify", "POST", {"signature": sign(login["message"])})
     now = block_time(w3.eth.get_block("latest"))
 
     def fund(title, scope, rules, reward):
@@ -33,7 +49,10 @@ def main():
             title, scope, rules, reviewer, now + 86400, now + 172800
         ).transact({"from": sponsor, "value": Web3.to_wei(reward, "ether")})
         receipt = w3.eth.wait_for_transaction_receipt(transaction)
-        return contract.events.BountyCreated().process_receipt(receipt)[0].args.bountyId
+        bounty_id = contract.events.BountyCreated().process_receipt(receipt)[0].args.bountyId
+        tx = contract.functions.validateBounty(bounty_id).transact({"from": reviewer})
+        w3.eth.wait_for_transaction_receipt(tx)
+        return bounty_id
 
     def submit(bounty_id, report):
         package = create_evidence(report)
@@ -44,12 +63,9 @@ def main():
         submission_id = contract.events.ReportSubmitted().process_receipt(receipt)[0].args.submissionId
 
         path = f"/api/evidence/{submission_id}"
-        challenge = request_json(base, path + "/challenge", "POST", {"wallet": researcher, "operation": "save"})
-        signed = w3.provider.make_request("personal_sign", [Web3.to_hex(text=challenge["message"]), researcher])
-        if "result" not in signed:
-            raise RuntimeError("The test account could not sign the evidence challenge.")
-        request_json(base, path, "PUT", package, {
-            "X-Evidence-Nonce": challenge["nonce"], "X-Evidence-Signature": signed["result"],
+        challenge = request_json(path + "/challenge", "POST", {"wallet": researcher, "operation": "save"})
+        request_json(path, "PUT", package, {
+            "X-Evidence-Nonce": challenge["nonce"], "X-Evidence-Signature": sign(challenge["message"]),
         })
         return submission_id, digest, package["salt"]
 

@@ -14,28 +14,6 @@ async function currentWallet() {
   return { address: accounts[0] ? getAddress(accounts[0]) : "", correctChain: chain === chainId };
 }
 
-async function syncWallet() {
-  const { address, correctChain } = await currentWallet();
-  const active = correctChain ? address : "";
-  if (active !== selectedWallet) {
-    document.cookie = `pb_wallet=${active}; Path=/; SameSite=Strict${active ? "" : "; Max-Age=0"}`;
-    location.reload();
-  } else if (address && !correctChain) {
-    document.querySelector("#connect-wallet > span:last-child").textContent = "Switch network";
-  }
-}
-
-export function watchWallet(reportError) {
-  const update = () => syncWallet().catch(reportError);
-  update();
-  for (const event of ["accountsChanged", "chainChanged", "connect", "disconnect"]) {
-    ethereum?.on(event, update);
-  }
-  window.addEventListener("pageshow", event => {
-    if (event.persisted) location.reload();
-  });
-}
-
 export async function connectWallet() {
   if (!ethereum) throw new Error("Install MetaMask and reload this page to connect a lab wallet.");
   await ethereum.request({ method: "eth_requestAccounts" });
@@ -57,13 +35,15 @@ export async function connectWallet() {
       await ethereum.request({ method: "wallet_switchEthereumChain", params });
     }
   }
-  await syncWallet();
+  const { address, correctChain } = await currentWallet();
+  if (!address || !correctChain) throw new Error("Connect your wallet to the local network.");
+  return new BrowserProvider(ethereum).getSigner(address);
 }
 
 export async function walletSigner() {
   const { address, correctChain } = await currentWallet();
   if (!address || address !== selectedWallet || !correctChain) {
-    throw new Error("Connect the current wallet to the local network and try again.");
+    throw new Error("Switch MetaMask to the wallet shown at login, or log out to change roles.");
   }
   return new BrowserProvider(ethereum).getSigner(address);
 }

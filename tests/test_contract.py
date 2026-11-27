@@ -10,7 +10,9 @@ def test_funding_requires_a_reward_reviewer_and_ordered_deadlines(lab):
     create = lab.contract.functions.createBounty
     deadline = lab.submission_deadline
     review = lab.review_deadline
+
     funding = {"from": lab.sponsor, "value": lab.reward}
+
     with pytest.raises(TransactionFailed, match="Fund the reward"):
         create("Title", "Scope", "Rules", lab.reviewer, deadline, review).transact({"from": lab.sponsor})
     with pytest.raises(TransactionFailed, match="Reviewer is required"):
@@ -43,15 +45,17 @@ def test_commitment_binds_report_attachments_salt_bounty_and_author(lab):
 
 
 def test_duplicate_commitments_conflicting_roles_and_late_submissions(lab):
+
     bounty_id = lab.fund()
     report = lab.submit(bounty_id)
     submit = lab.contract.functions.submitReport
     with pytest.raises(TransactionFailed, match="Duplicate commitment"):
+
         submit(bounty_id, report.commitment).transact({"from": lab.researcher})
     with pytest.raises(TransactionFailed, match="Commitment is required"):
         submit(bounty_id, bytes(32)).transact({"from": lab.researcher})
     for party in (lab.sponsor, lab.reviewer):
-        with pytest.raises(TransactionFailed, match="Sponsor and reviewer cannot submit"):
+        with pytest.raises(TransactionFailed, match="Researcher role required"):
             submit(bounty_id, report.commitment).transact({"from": party})
 
     other_hash = commit_report(report.digest, report.evidence["salt"], bounty_id, lab.stranger)
@@ -100,7 +104,7 @@ def test_only_reviewer_decides_and_payout_only_happens_once(lab):
 
     events = list(reversed(read_history(lab.contract, lab.deployment["blockNumber"])))
     assert [event.event for event in events] == [
-        "BountyCreated", "ReportSubmitted", "ReportSubmitted", "ReportSubmitted",
+        "BountyCreated", "BountyValidated", "ReportSubmitted", "ReportSubmitted", "ReportSubmitted",
         "ReportReviewed", "ReportReviewed", "RewardPaid",
     ]
     assert events[-1].args.amount == lab.reward
@@ -125,3 +129,22 @@ def test_only_sponsor_can_refund_after_the_review_window(lab):
     assert lab.contract.events.EscrowRefunded().process_receipt(receipt)[0].args.amount == lab.reward
     with pytest.raises(TransactionFailed, match="Escrow is closed"):
         refund.transact({"from": lab.sponsor})
+
+
+def test_roles_and_bounty_validation_are_enforced_on_chain(lab):
+    functions = lab.contract.functions
+    with pytest.raises(TransactionFailed, match="Sponsor role required"):
+        functions.createBounty("Title", "Scope", "Rules", lab.reviewer, lab.submission_deadline,
+                               lab.review_deadline).transact({"from": lab.researcher, "value": lab.reward})
+
+    bounty = lab.fund(validate=False)
+    with pytest.raises(TransactionFailed, match="awaits reviewer validation"):
+        lab.submit(bounty)
+    with pytest.raises(TransactionFailed, match="Only the assigned reviewer may validate"):
+        functions.validateBounty(bounty).transact({"from": lab.sponsor})
+    functions.validateBounty(bounty).transact({"from": lab.reviewer})
+    assert lab.submit(bounty).id == 1
+    with pytest.raises(TransactionFailed, match="Only the role admin"):
+        functions.registerRole(lab.researcher, 1).transact({"from": lab.sponsor})
+    with pytest.raises(TransactionFailed, match="already has a role"):
+        functions.registerRole(lab.researcher, 1).transact({"from": lab.w3.eth.accounts[4]})

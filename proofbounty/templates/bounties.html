@@ -1,47 +1,56 @@
 {% extends "base.html" %}
 {% from "components.html" import badge, empty, time_label %}
 {% block content %}
-<section class="hero">
-  <div class="hero-content">
+<div class="page-title heading-line">
+  <div>
     <h1>Bounty board</h1>
-    <p>Explore funded bounties, register private report commitments, and track rewards on the local chain.</p>
-    <a class="button primary" href="{{ url_for('create_bounty') }}"><span aria-hidden="true">＋</span> Create bounty</a>
+    <p>{{ open_count }} open · {{ escrow | amount }} in escrow · {{ submissions }} {{ "submission" if submissions == 1 else "submissions" }}</p>
   </div>
-  <div class="hero-art" aria-hidden="true"><span></span><span></span><span></span></div>
-</section>
-
-<div class="metrics" aria-label="Bounty totals">
-  {% for icon, label, value in [('▤', 'Open bounties', open_count), ('◇', 'In escrow', escrow | amount), ('▱', 'Submissions', submissions)] %}
-    <div class="metric"><span class="mark" aria-hidden="true">{{ icon }}</span><span>{{ label }}<strong>{{ value }}</strong></span></div>
-  {% endfor %}
+  {% if role == "sponsor" %}<a class="button primary" href="{{ url_for('create_bounty') }}">Create bounty</a>{% endif %}
 </div>
 
-<section class="panel board">
-  <div class="section-top">
-    <div><h2>Browse bounties</h2><p>Review the scope and eligibility before submitting a report.</p></div>
-    <form class="filter-form" method="get">
-      <label class="filter"><span class="sr-only">Filter bounties</span>
-        <select name="status" data-filter>
-          {% for option in filters %}<option{% if selected == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
-        </select>
-      </label>
-      <noscript><button class="button secondary">Apply</button></noscript>
-    </form>
-  </div>
-  {% for bounty in visible %}
-    <a class="bounty-row" href="{{ url_for('bounty_details', bounty_id=bounty.id) }}">
-      <span class="mark" aria-hidden="true">▤</span>
-      <span class="row-title"><strong>{{ bounty.title }}</strong><small>Bounty #{{ bounty.id }} · {{ time_label(bounty.submission_deadline) }}</small></span>
-      {{ badge(bounty.label(now)) }}
-      <span class="row-amount">{{ bounty.reward | amount }}</span>
-      <span class="chevron" aria-hidden="true">›</span>
-    </a>
+<section aria-label="Bounties">
+  <form class="filter-form" method="get">
+    <label for="bounty-status">Status</label>
+    <select name="status" id="bounty-status" data-filter>
+      {% for option in filters %}<option{% if selected == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+    </select>
+    <noscript><button class="button secondary">Apply</button></noscript>
+  </form>
+  {% if visible %}
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th scope="col">ID</th><th scope="col">Bounty</th><th scope="col">Reward</th><th scope="col">Submit by</th><th scope="col">Status</th></tr>
+        </thead>
+        <tbody>
+          {% for bounty in visible %}
+            <tr>
+              <td>#{{ bounty.id }}</td>
+              <th scope="row"><a href="{{ url_for('bounty_details', bounty_id=bounty.id) }}">{{ bounty.title }}</a></th>
+              <td>{{ bounty.reward | amount }}</td>
+              <td>{{ time_label(bounty.submission_deadline) }}</td>
+              <td>{{ badge(bounty.label(now)) }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif has_bounties %}
+    {{ empty("No bounties match this filter", "Choose another status to view more bounties.") }}
   {% else %}
-    {% if has_bounties %}
-      {{ empty("No bounties match this filter", "Choose another status to view more bounties.") }}
-    {% else %}
-      {{ empty("No bounties yet", "Create a bounty to post its terms and fund its reward.") }}
-    {% endif %}
-  {% endfor %}
+    {{ empty("No bounties yet", "Create a bounty to post its terms and fund its reward.") }}
+  {% endif %}
 </section>
+
+<details class="demo-guide">
+  <summary>How to run the demo with one person</summary>
+  <p>Use the three accounts created by <code>python -m proofbounty.accounts demo</code>. Between roles, log out, switch MetaMask wallets, and log in with the next account.</p>
+  <ol>
+    <li>As sponsor #0, create a bounty and assign reviewer #2 by wallet address.</li>
+    <li>As reviewer #2, open the bounty and choose <strong>Validate bounty</strong>.</li>
+    <li>As researcher #1, register and share a report on that bounty.</li>
+    <li>As reviewer #2, open the review queue and record a decision.</li>
+  </ol>
+</details>
 {% endblock %}

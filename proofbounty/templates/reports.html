@@ -3,18 +3,20 @@
 {% block content %}
 <div class="page-title">
   <h1>{{ title }}</h1>
-  <p>{{ "Open private evidence for your assigned bounties and record a decision." if review else "Track your commitments and manage the evidence shared with reviewers." }}</p>
+  {% if wallet %}
+    <p>Showing {{ "reports assigned to" if review else "submissions on bounties owned by" if sponsor else "reports submitted by" }} <code>{{ wallet }}</code>.</p>
+  {% endif %}
 </div>
 {% if not wallet %}
   {{ wallet_hint() }}
 {% else %}
   {% for submission, bounty in rows %}
-    <section class="panel report" data-panel data-submission="{{ submission.id }}" data-bounty="{{ bounty.id }}"
+    <section class="panel report" id="submission-{{ submission.id }}" data-panel data-submission="{{ submission.id }}" data-bounty="{{ bounty.id }}"
              data-researcher="{{ submission.researcher }}" data-commitment="{{ submission.commitment_hex }}">
       <div class="heading-line">
         <div>
           <p class="eyebrow">Submission #{{ submission.id }} · Bounty #{{ bounty.id }}</p>
-          <h2>{{ bounty.title }}</h2>
+          <h2><a href="{{ url_for('bounty_details', bounty_id=bounty.id) }}">{{ bounty.title }}</a></h2>
           <p>Submitted {{ time_label(submission.submitted_at) }} by <code title="{{ submission.researcher }}">{{ submission.researcher | address }}</code></p>
         </div>
         {{ badge(submission.label(bounty, now)) }}
@@ -34,11 +36,12 @@
             <button class="button danger" type="button" data-reject>Reject report</button>
           </div>
         {% endif %}
-      {% else %}
+      {% elif not sponsor %}
         <div class="hash-block"><span>Commitment</span><code>{{ submission.commitment_hex }}</code></div>
         <button class="button secondary" type="button" data-open-evidence>Open shared evidence</button>
         {{ private_evidence() }}
         <details class="recovery"><summary>Share a saved evidence package</summary>
+          <p>Use the JSON file you downloaded when preparing this report.</p>
           <form data-recover>
             <fieldset disabled>
               <label>Evidence JSON<input name="evidence" type="file" accept=".json,application/json" required></label>
@@ -51,8 +54,14 @@
   {% else %}
     {% if review %}
       {{ empty("No assigned submissions", "Reports submitted to bounties assigned to your wallet will appear here.") }}
+    {% elif sponsor %}
+      {{ empty("No submissions yet", "Reports on your bounties will appear here.") }}
     {% else %}
-      {{ empty("You have no submissions yet", "Open a funded bounty to prepare your first commitment.") }}
+      <div class="empty">
+        <h3>No submissions from this wallet</h3>
+        <p>Preparing a commitment is a draft. It appears here after you choose <strong>Register on-chain</strong> and confirm the transaction. If you submitted with another wallet, switch to it in MetaMask.</p>
+        <p><a href="{{ url_for('bounties') }}">Go to the bounty board</a></p>
+      </div>
     {% endif %}
   {% endfor %}
 {% endif %}

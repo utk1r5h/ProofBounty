@@ -3,6 +3,7 @@ import json
 
 from web3 import Web3
 
+from .accounts import ACCOUNTS, sync_roles
 from .chain import connect
 from .compile import compile_contract
 from .settings import BUILD, CHAIN_ID, DEPLOYMENT, RPC_URL
@@ -10,7 +11,8 @@ from .settings import BUILD, CHAIN_ID, DEPLOYMENT, RPC_URL
 
 def deploy(w3, artifact):
     factory = w3.eth.contract(abi=artifact["abi"], bytecode=artifact["bytecode"])
-    tx = factory.constructor().transact({"from": w3.eth.accounts[0]})
+    # Account #4 administers roles separately from the three demo participants.
+    tx = factory.constructor().transact({"from": w3.eth.accounts[4]})
     receipt = w3.eth.wait_for_transaction_receipt(tx)
     if receipt.status != 1:
         raise RuntimeError("The deployment transaction reverted.")
@@ -23,6 +25,7 @@ def main():
         raise SystemExit("Start the local Hardhat chain with npm run chain.")
     artifact = compile_contract()
     contract, receipt = deploy(w3, artifact)
+    sync_roles(ACCOUNTS, contract)
     deployment = {
         "address": contract.address,
         "chainId": CHAIN_ID,

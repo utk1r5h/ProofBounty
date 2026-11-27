@@ -2,6 +2,7 @@
 pragma solidity 0.8.26;
 
 contract ProofBounty {
+    enum Role { None, Sponsor, Researcher, Reviewer }
     enum BountyStatus { Funded, Paid, Refunded }
     enum ReportStatus { Pending, Accepted, Rejected }
 
@@ -15,6 +16,7 @@ contract ProofBounty {
         uint256 submissionDeadline;
         uint256 reviewDeadline;
         BountyStatus status;
+        bool validated;
     }
 
     struct Submission {
@@ -25,6 +27,8 @@ contract ProofBounty {
         ReportStatus status;
     }
 
+    address public immutable roleAdmin = msg.sender;
+    mapping(address => Role) public roles;
     uint256 public bountyCount;
     uint256 public submissionCount;
     mapping(uint256 => Bounty) private bounties;
@@ -34,6 +38,7 @@ contract ProofBounty {
     event BountyCreated(
         uint256 indexed bountyId, address indexed sponsor, address indexed reviewer, uint256 reward
     );
+    event BountyValidated(uint256 indexed bountyId, address indexed reviewer);
     event ReportSubmitted(
         uint256 indexed bountyId, uint256 indexed submissionId, address indexed researcher, bytes32 commitment
     );
@@ -45,6 +50,13 @@ contract ProofBounty {
     );
     event EscrowRefunded(uint256 indexed bountyId, address indexed sponsor, uint256 amount);
 
+    function registerRole(address wallet, Role role) external {
+        require(msg.sender == roleAdmin, "Only the role admin may register wallets");
+        require(wallet != address(0) && role != Role.None, "Wallet and role are required");
+        require(roles[wallet] == Role.None, "Wallet already has a role");
+        roles[wallet] = role;
+    }
+
     function createBounty(
         string calldata title,
         string calldata scope,
@@ -53,8 +65,10 @@ contract ProofBounty {
         uint256 submissionDeadline,
         uint256 reviewDeadline
     ) external payable returns (uint256 bountyId) {
+        require(roles[msg.sender] == Role.Sponsor, "Sponsor role required");
         require(msg.value > 0, "Fund the reward");
         require(reviewer != address(0), "Reviewer is required");
+        require(roles[reviewer] == Role.Reviewer, "Assign a registered reviewer");
         require(bytes(title).length > 0 && bytes(scope).length > 0 && bytes(rules).length > 0, "Terms are required");
         require(submissionDeadline > block.timestamp, "Submission deadline must be in the future");
         require(reviewDeadline > submissionDeadline, "Review deadline must follow submission deadline");
@@ -69,9 +83,19 @@ contract ProofBounty {
             reward: msg.value,
             submissionDeadline: submissionDeadline,
             reviewDeadline: reviewDeadline,
-            status: BountyStatus.Funded
+            status: BountyStatus.Funded,
+            validated: false
         });
         emit BountyCreated(bountyId, msg.sender, reviewer, msg.value);
+    }
+
+    function validateBounty(uint256 bountyId) external {
+        Bounty storage bounty = bounties[bountyId];
+        require(roles[msg.sender] == Role.Reviewer && msg.sender == bounty.reviewer, "Only the assigned reviewer may validate");
+        require(bounty.status == BountyStatus.Funded && block.timestamp < bounty.submissionDeadline, "Bounty is closed");
+        require(!bounty.validated, "Bounty already validated");
+        bounty.validated = true;
+        emit BountyValidated(bountyId, msg.sender);
     }
 
     function submitReport(uint256 bountyId, bytes32 commitment) external returns (uint256 submissionId) {
@@ -79,7 +103,8 @@ contract ProofBounty {
         require(bounty.sponsor != address(0), "Bounty does not exist");
         require(bounty.status == BountyStatus.Funded, "Escrow is closed");
         require(block.timestamp < bounty.submissionDeadline, "Submission deadline passed");
-        require(msg.sender != bounty.sponsor && msg.sender != bounty.reviewer, "Sponsor and reviewer cannot submit");
+        require(roles[msg.sender] == Role.Researcher, "Researcher role required");
+        require(bounty.validated, "Bounty awaits reviewer validation");
         require(commitment != bytes32(0), "Commitment is required");
         require(!usedCommitments[bountyId][msg.sender][commitment], "Duplicate commitment");
 
@@ -145,7 +170,7 @@ contract ProofBounty {
         require(submission.researcher != address(0), "Submission does not exist");
 
         Bounty storage bounty = bounties[submission.bountyId];
-        require(msg.sender == bounty.reviewer, "Only the reviewer may decide");
+        require(roles[msg.sender] == Role.Reviewer && msg.sender == bounty.reviewer, "Only the reviewer may decide");
         require(submission.status == ReportStatus.Pending, "Report is already reviewed");
         require(bounty.status == BountyStatus.Funded, "Escrow is closed");
         require(block.timestamp < bounty.reviewDeadline, "Review deadline passed");

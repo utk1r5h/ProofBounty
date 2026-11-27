@@ -26,6 +26,9 @@
             <span class="activity-block">Bounty #{{ event.args.bountyId }} · Block {{ event.blockNumber }}</span>
           </summary>
           <p>Transaction <code>{{ event.transactionHash | hex }}</code></p>
+          {% if role in ("sponsor", "reviewer") %}
+            <p><a href="{{ url_for('transaction_receipt', tx_hash=event.transactionHash | hex) }}">Validate transaction receipt</a></p>
+          {% endif %}
           {% if event.event == "ReportSubmitted" %}<p>Commitment <code>{{ event.args.commitment | hex }}</code></p>{% endif %}
         </details></li>
       {% endfor %}

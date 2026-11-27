@@ -10,38 +10,35 @@
   <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
 </head>
 <body data-wallet="{{ wallet }}">
-  <div class="app">
-    <aside class="sidebar">
-      <a class="brand" href="{{ url_for('bounties') }}">
-        <span class="brand-mark" aria-hidden="true"><span></span></span>
-        <span>ProofBounty<small>Blockchain lab</small></span>
-      </a>
-      <nav aria-label="Workspace">
-        {% for label, path, icon in [('Bounties', '/', '▤'), ('My submissions', '/submissions', '▱'), ('Review queue', '/reviews', '◇'), ('Verify proof', '/verify', '✓'), ('Activity', '/activity', '≋')] %}
-          <a class="nav-link{% if title == label %} current{% endif %}" href="{{ path }}"{% if title == label %} aria-current="page"{% endif %}>
-            <span class="mark" aria-hidden="true">{{ icon }}</span>{{ label }}
-          </a>
-        {% endfor %}
-      </nav>
-      <div class="network-card">
-        <span class="network-dot" aria-hidden="true"></span>
-        <span><strong>Local Ethereum</strong><small>Hardhat · {{ deployment.chainId }}</small></span>
+  <header class="site-header">
+    <div class="header-inner">
+      <div class="heading-line">
+        <div>
+          <a class="site-name" href="{{ url_for('bounties') }}">ProofBounty</a>
+          <p class="course-name">Fundamentals of Blockchain Technology Lab</p>
+        </div>
+        {% if wallet %}
+          <form class="wallet-controls" action="{{ url_for('auth.logout') }}" method="post">
+            <span>{{ account.username }} · {{ role | capitalize }} · <code title="{{ wallet }}">{{ wallet | address }}</code></span>
+            <button class="button secondary" type="submit">Log out</button>
+          </form>
+        {% endif %}
       </div>
-    </aside>
-
-    <div class="main-area">
-      <header class="topbar">
-        <span class="breadcrumb">Workspace <span aria-hidden="true">/</span> <strong>{{ title }}</strong></span>
-        <button class="button wallet-button" id="connect-wallet" type="button" title="{{ wallet }}">
-          <span class="wallet-dot{% if wallet %} connected{% endif %}" aria-hidden="true"></span>
-          <span>{{ (wallet | address) if wallet else "Connect MetaMask" }}</span>
-        </button>
-      </header>
-      <main>
-        <div class="notice" id="notice" role="status" hidden></div>
-        {% block content %}{% endblock %}
-      </main>
+      {% if wallet %}
+        <nav aria-label="Project pages">
+          <a href="/">Bounties</a>
+          {% if role == "researcher" %}<a href="/submissions">My submissions</a><a href="/verify">Verify proof</a>{% endif %}
+          {% if role == "reviewer" %}<a href="/reviews">Review queue</a>{% endif %}
+          {% if role == "sponsor" %}<a href="/sponsor-submissions">Bounty submissions</a>{% endif %}
+          <a href="/activity">Activity</a>
+        </nav>
+      {% endif %}
     </div>
-  </div>
+  </header>
+  <main>
+    <p class="network-line">Local Hardhat network · Chain {{ deployment.chainId }} · Test ETH</p>
+    <div class="notice" id="notice" role="status" hidden></div>
+    {% block content %}{% endblock %}
+  </main>
 </body>
 </html>

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<a class="back" href="/activity">Back to activity</a>
+<section class="panel detail">
+  <h1>Transaction receipt</h1>
+  <p>{{ "Verified on the local chain" if valid else "Receipt validation failed" }}</p>
+  <dl class="terms">
+    <div><dt>Transaction</dt><dd><code>{{ tx_hash }}</code></dd></div>
+    <div><dt>Block</dt><dd>{{ receipt.blockNumber }}</dd></div>
+    <div><dt>Gas used</dt><dd>{{ receipt.gasUsed }}</dd></div>
+  </dl>
+</section>
+{% endblock %}

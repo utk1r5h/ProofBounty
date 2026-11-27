@@ -19,17 +19,22 @@ def lab(artifact):
     w3 = Web3(Web3.EthereumTesterProvider())
     contract, receipt = deploy(w3, artifact)
     sponsor, researcher, reviewer, stranger = w3.eth.accounts[:4]
+    for address, role in zip(w3.eth.accounts[:4], (1, 2, 3, 2)):
+        contract.functions.registerRole(address, role).transact({"from": w3.eth.accounts[4]})
     now = w3.eth.get_block("latest").timestamp
     submission_deadline = now + 60
     review_deadline = now + 120
     reward = Web3.to_wei(1, "ether")
 
-    def fund(title="Lab portal"):
+    def fund(title="Lab portal", validate=True):
         contract.functions.createBounty(
             title, "Local sample application", "One clear finding with evidence",
             reviewer, submission_deadline, review_deadline,
         ).transact({"from": sponsor, "value": reward})
-        return count(contract, "bounty")
+        bounty_id = count(contract, "bounty")
+        if validate:
+            contract.functions.validateBounty(bounty_id).transact({"from": reviewer})
+        return bounty_id
 
     def submit(bounty_id, author=researcher):
         evidence = create_evidence("The status label disagrees with the displayed value.", [
