@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "components.html" import activity_notice, proof_result %}
+{% block content %}
+<div class="page-title"><h1>Verify proof</h1><p>Compare an evidence package with its registered commitment.</p></div>
+<section class="panel form-panel" data-panel>
+  <h2>Check a submission</h2>
+  <p>This check hashes the file in your browser and reads the public commitment from the chain.</p>
+  {{ activity_notice() }}
+  <form id="verify-proof">
+    <fieldset disabled>
+      <label>Submission ID<input name="submissionId" required inputmode="numeric" placeholder="1"></label>
+      <label>Evidence JSON<input name="evidence" required type="file" accept=".json,application/json"></label>
+      <button class="button primary">Verify commitment</button>
+    </fieldset>
+  </form>
+  {{ proof_result() }}
+</section>
+{% endblock %}

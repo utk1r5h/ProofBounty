@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "components.html" import badge, empty, time_label %}
+{% block content %}
+<section class="hero">
+  <div class="hero-content">
+    <h1>Bounty board</h1>
+    <p>Explore funded bounties, register private report commitments, and track rewards on the local chain.</p>
+    <a class="button primary" href="{{ url_for('create_bounty') }}"><span aria-hidden="true">＋</span> Create bounty</a>
+  </div>
+  <div class="hero-art" aria-hidden="true"><span></span><span></span><span></span></div>
+</section>
+
+<div class="metrics" aria-label="Bounty totals">
+  {% for icon, label, value in [('▤', 'Open bounties', open_count), ('◇', 'In escrow', escrow | amount), ('▱', 'Submissions', submissions)] %}
+    <div class="metric"><span class="mark" aria-hidden="true">{{ icon }}</span><span>{{ label }}<strong>{{ value }}</strong></span></div>
+  {% endfor %}
+</div>
+
+<section class="panel board">
+  <div class="section-top">
+    <div><h2>Browse bounties</h2><p>Review the scope and eligibility before submitting a report.</p></div>
+    <form class="filter-form" method="get">
+      <label class="filter"><span class="sr-only">Filter bounties</span>
+        <select name="status" data-filter>
+          {% for option in filters %}<option{% if selected == option %} selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select>
+      </label>
+      <noscript><button class="button secondary">Apply</button></noscript>
+    </form>
+  </div>
+  {% for bounty in visible %}
+    <a class="bounty-row" href="{{ url_for('bounty_details', bounty_id=bounty.id) }}">
+      <span class="mark" aria-hidden="true">▤</span>
+      <span class="row-title"><strong>{{ bounty.title }}</strong><small>Bounty #{{ bounty.id }} · {{ time_label(bounty.submission_deadline) }}</small></span>
+      {{ badge(bounty.label(now)) }}
+      <span class="row-amount">{{ bounty.reward | amount }}</span>
+      <span class="chevron" aria-hidden="true">›</span>
+    </a>
+  {% else %}
+    {% if has_bounties %}
+      {{ empty("No bounties match this filter", "Choose another status to view more bounties.") }}
+    {% else %}
+      {{ empty("No bounties yet", "Create a bounty to post its terms and fund its reward.") }}
+    {% endif %}
+  {% endfor %}
+</section>
+{% endblock %}

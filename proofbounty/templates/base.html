@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="ProofBounty local blockchain lab workspace">
+  <title>{{ title }} · ProofBounty</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+  <script type="application/json" id="deployment">{{ deployment | tojson }}</script>
+  <script type="module" src="{{ url_for('static', filename='app.js') }}"></script>
+</head>
+<body data-wallet="{{ wallet }}">
+  <div class="app">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('bounties') }}">
+        <span class="brand-mark" aria-hidden="true"><span></span></span>
+        <span>ProofBounty<small>Blockchain lab</small></span>
+      </a>
+      <nav aria-label="Workspace">
+        {% for label, path, icon in [('Bounties', '/', '▤'), ('My submissions', '/submissions', '▱'), ('Review queue', '/reviews', '◇'), ('Verify proof', '/verify', '✓'), ('Activity', '/activity', '≋')] %}
+          <a class="nav-link{% if title == label %} current{% endif %}" href="{{ path }}"{% if title == label %} aria-current="page"{% endif %}>
+            <span class="mark" aria-hidden="true">{{ icon }}</span>{{ label }}
+          </a>
+        {% endfor %}
+      </nav>
+      <div class="network-card">
+        <span class="network-dot" aria-hidden="true"></span>
+        <span><strong>Local Ethereum</strong><small>Hardhat · {{ deployment.chainId }}</small></span>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <span class="breadcrumb">Workspace <span aria-hidden="true">/</span> <strong>{{ title }}</strong></span>
+        <button class="button wallet-button" id="connect-wallet" type="button" title="{{ wallet }}">
+          <span class="wallet-dot{% if wallet %} connected{% endif %}" aria-hidden="true"></span>
+          <span>{{ (wallet | address) if wallet else "Connect MetaMask" }}</span>
+        </button>
+      </header>
+      <main>
+        <div class="notice" id="notice" role="status" hidden></div>
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+</body>
+</html>

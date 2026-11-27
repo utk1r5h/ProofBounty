@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "components.html" import empty %}
+{% block content %}
+<div class="page-title"><h1>Activity</h1><p>Inspect the events emitted by the ProofBounty contract.</p></div>
+<section class="panel board">
+  <div class="section-top">
+    <div><h2>Transaction history</h2><p>Contract <code title="{{ deployment.address }}">{{ deployment.address | address }}</code></p></div>
+    <form class="filter-form" method="get">
+      <label class="filter"><span class="sr-only">Filter transaction events</span>
+        <select name="event" data-filter>
+          <option value="">All events</option>
+          {% for value, label in labels.items() %}
+            <option value="{{ value }}"{% if selected == value %} selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button class="button secondary">Refresh</button>
+    </form>
+  </div>
+  {% if events %}
+    <ol class="activity-list">
+      {% for event in events %}
+        <li><details>
+          <summary>
+            <span><strong>{{ labels[event.event] }}</strong><small>{{ event | describe_event }}</small></span>
+            <span class="activity-block">Bounty #{{ event.args.bountyId }} · Block {{ event.blockNumber }}</span>
+          </summary>
+          <p>Transaction <code>{{ event.transactionHash | hex }}</code></p>
+          {% if event.event == "ReportSubmitted" %}<p>Commitment <code>{{ event.args.commitment | hex }}</code></p>{% endif %}
+        </details></li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    {{ empty("No events to show", "Confirmed transactions appear here when you refresh.") }}
+  {% endif %}
+</section>
+{% endblock %}

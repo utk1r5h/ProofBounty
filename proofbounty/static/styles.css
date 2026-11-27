@@ -304,3 +304,17 @@ input::file-selector-button { font: inherit; font-size: .85rem; color: var(--acc
   .activity-list summary { padding: 12px 14px; flex-wrap: wrap; }
   .activity-list details > p { padding-left: 14px; }
 }
+
+[hidden] { display: none !important; }
+a.brand, .nav-link, .bounty-row, a.text-button { text-decoration: none; }
+a:focus-visible { outline: 3px solid #8e6dec; outline-offset: 3px; }
+a.back { display: inline-block; }
+.filter-form { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 0; }
+.filter-form .filter { display: inline-block; }
+.report-draft { margin-top: 14px; }
+.report-draft summary { list-style: none; }
+.report-draft[open] summary { margin-bottom: 12px; }
+.inline-notice { margin-top: 15px; }
+.evidence ul:empty { display: none; }
+form fieldset { display: grid; min-width: 0; gap: 15px; margin: 0; padding: 0; border: 0; }
+form fieldset > .button { justify-self: start; }

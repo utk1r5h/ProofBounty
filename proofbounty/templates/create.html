@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "components.html" import activity_notice, wallet_hint %}
+{% block content %}
+<a class="text-button back" href="{{ url_for('bounties') }}">Back to bounties</a>
+<section class="panel form-panel" data-panel>
+  <h1>Create a bounty</h1>
+  <p>The contract holds the reward until a report is accepted or the sponsor can refund it.</p>
+  {{ activity_notice() }}
+  {% if wallet %}
+    <form id="create-bounty" data-now="{{ now }}">
+      <label>Title<input name="title" required maxlength="100" placeholder="Example: lab portal feedback"></label>
+      <div class="form-grid">
+        <label>Reviewer wallet<input name="reviewer" required spellcheck="false" placeholder="0x…"></label>
+        <label>Reward in ETH<input name="reward" required inputmode="decimal" placeholder="0.25"></label>
+      </div>
+      <label>Scope<textarea name="scope" rows="3" required maxlength="1200" placeholder="Describe the systems and report types in scope."></textarea></label>
+      <label>Eligibility rules<textarea name="rules" rows="3" required maxlength="1200" placeholder="State the conditions a report must meet to earn the reward."></textarea></label>
+      <div class="form-grid">
+        <label>Submission deadline<input name="submission" type="datetime-local" required></label>
+        <label>Review deadline<input name="review" type="datetime-local" required></label>
+      </div>
+      <button class="button primary">Fund bounty</button>
+    </form>
+  {% else %}
+    {{ wallet_hint() }}
+  {% endif %}
+</section>
+{% endblock %}

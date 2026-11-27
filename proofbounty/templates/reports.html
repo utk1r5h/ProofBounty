@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "components.html" import activity_notice, badge, empty, private_evidence, proof_result, time_label, wallet_hint %}
+{% block content %}
+<div class="page-title">
+  <h1>{{ title }}</h1>
+  <p>{{ "Open private evidence for your assigned bounties and record a decision." if review else "Track your commitments and manage the evidence shared with reviewers." }}</p>
+</div>
+{% if not wallet %}
+  {{ wallet_hint() }}
+{% else %}
+  {% for submission, bounty in rows %}
+    <section class="panel report" data-panel data-submission="{{ submission.id }}" data-bounty="{{ bounty.id }}"
+             data-researcher="{{ submission.researcher }}" data-commitment="{{ submission.commitment_hex }}">
+      <div class="heading-line">
+        <div>
+          <p class="eyebrow">Submission #{{ submission.id }} · Bounty #{{ bounty.id }}</p>
+          <h2>{{ bounty.title }}</h2>
+          <p>Submitted {{ time_label(submission.submitted_at) }} by <code title="{{ submission.researcher }}">{{ submission.researcher | address }}</code></p>
+        </div>
+        {{ badge(submission.label(bounty, now)) }}
+      </div>
+      {{ activity_notice() }}
+      {% if review %}
+        <details class="recovery"><summary>Scope and eligibility</summary>
+          <h4>Scope</h4><p class="preserve-lines">{{ bounty.scope }}</p>
+          <h4>Eligibility rules</h4><p class="preserve-lines">{{ bounty.rules }}</p>
+        </details>
+        <button class="button secondary" type="button" data-open-evidence>Open private evidence</button>
+        {{ proof_result() }}
+        {{ private_evidence() }}
+        {% if submission.label(bounty, now) == "Pending" %}
+          <div class="actions decision">
+            <button class="button primary" type="button" data-accept disabled>Accept and pay {{ bounty.reward | amount }}</button>
+            <button class="button danger" type="button" data-reject>Reject report</button>
+          </div>
+        {% endif %}
+      {% else %}
+        <div class="hash-block"><span>Commitment</span><code>{{ submission.commitment_hex }}</code></div>
+        <button class="button secondary" type="button" data-open-evidence>Open shared evidence</button>
+        {{ private_evidence() }}
+        <details class="recovery"><summary>Share a saved evidence package</summary>
+          <form data-recover>
+            <fieldset disabled>
+              <label>Evidence JSON<input name="evidence" type="file" accept=".json,application/json" required></label>
+              <button class="button primary">Share evidence</button>
+            </fieldset>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+  {% else %}
+    {% if review %}
+      {{ empty("No assigned submissions", "Reports submitted to bounties assigned to your wallet will appear here.") }}
+    {% else %}
+      {{ empty("You have no submissions yet", "Open a funded bounty to prepare your first commitment.") }}
+    {% endif %}
+  {% endfor %}
+{% endif %}
+{% endblock %}

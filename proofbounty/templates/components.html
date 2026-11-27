@@ -1,0 +1,35 @@
+{% macro badge(label) %}
+  <span class="badge" data-status="{{ label }}"><i aria-hidden="true"></i>{{ label }}</span>
+{% endmacro %}
+{% macro time_label(value) %}
+  <time data-timestamp="{{ value }}">{{ value | timestamp }}</time>
+{% endmacro %}
+{% macro empty(title, text) %}
+  <div class="empty">
+    <div class="empty-mark" aria-hidden="true">◇</div>
+    <h3>{{ title }}</h3><p>{{ text }}</p>
+  </div>
+{% endmacro %}
+{% macro wallet_hint() %}
+  <p class="hint">Connect MetaMask to the local network to continue.</p>
+{% endmacro %}
+{% macro activity_notice() %}
+  <div class="notice inline-notice" data-status-message role="status" hidden></div>
+{% endmacro %}
+{% macro proof_result() %}
+  <div class="proof-result" data-proof-result role="status" hidden>
+    <strong data-proof-label></strong>
+    <dl>
+      <div><dt>Report digest</dt><dd><code data-digest></code></dd></div>
+      <div><dt>Computed commitment</dt><dd><code data-computed></code></dd></div>
+      <div><dt>On-chain commitment</dt><dd><code data-expected></code></dd></div>
+    </dl>
+  </div>
+{% endmacro %}
+{% macro private_evidence() %}
+  <div class="evidence" data-evidence hidden>
+    <h4>Private report</h4><pre data-report-text></pre>
+    <ul class="files" data-attachments></ul>
+    <button class="button secondary" type="button" data-download-evidence>Download evidence package</button>
+  </div>
+{% endmacro %}
